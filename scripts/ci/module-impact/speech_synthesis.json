@@ -21,6 +21,7 @@
     "packages/speech/src/runtime-assets.json",
     "packages/speech/src/runtime.ts",
     "packages/speech/src/streaming-audio.ts",
+    "packages/speech/src/streaming-poc.test.ts",
     "packages/speech/src/volcengine.ts",
     "packages/speech/src/wav.ts",
     "packages/speech/tsconfig.dev.json",
@@ -50,6 +51,7 @@
       "packages/speech/src/kokoro-duration.test.ts",
       "packages/speech/src/kokoro.test.ts",
       "packages/speech/src/remote-speech.test.ts",
+      "packages/speech/src/streaming-poc.test.ts",
       "src/main/speech/answer-speech-owner.test.ts",
       "src/main/speech/answer-text.test.ts"
     ],

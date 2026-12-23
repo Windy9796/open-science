@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Provider Speech Streaming PoC</title>
+  </head>
+  <body>
+    <button id="run" type="button">Run provider streaming PoC</button>
+    <pre id="result">idle</pre>
+    <script>
+      const output = document.querySelector('#result')
+      const sampleRate = 24_000
+      const chunkDuration = 0.2
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const makeAudioBuffer = (context, value) => {
+        const buffer = context.createBuffer(1, sampleRate * chunkDuration, sampleRate)
+        buffer.getChannelData(0).fill(value)
+        return buffer
+      }
+      const playChunks = async (events, cancelAtMs) => {
+        const context = new AudioContext({ sampleRate })
+        await context.resume()
+        const startedAt = performance.now()
+        const destination = context.createGain()
+        destination.gain.value = 0
+        destination.connect(context.destination)
+        let nextStart = context.currentTime
+        let firstAudioMs
+        let underflowCount = 0
+        let scheduledChunks = 0
+        const sources = []
+        for (const event of events) {
+          const elapsed = performance.now() - startedAt
+          await sleep(Math.max(0, event.atMs - elapsed))
+          if (cancelAtMs !== undefined && event.atMs >= cancelAtMs) {
+            for (const source of sources) source.stop()
+            await context.close()
+            return {
+              firstAudioMs,
+              underflowCount,
+              scheduledChunks,
+              cancelled: true,
+              contextState: context.state
+            }
+          }
+          const now = context.currentTime
+          if (sources.length > 0 && nextStart < now - 0.005) {
+            underflowCount++
+            nextStart = now
+          }
+          const source = context.createBufferSource()
+          source.buffer = makeAudioBuffer(context, event.value)
+          source.connect(destination)
+          const startAt = Math.max(nextStart, now)
+          source.start(startAt)
+          sources.push(source)
+          scheduledChunks++
+          firstAudioMs ??= performance.now() - startedAt
+          nextStart = startAt + chunkDuration
+        }
+        const last = sources.at(-1)
+        if (last)
+          await new Promise((resolve) => {
+            last.onended = resolve
+          })
+        const result = {
+          firstAudioMs,
+          underflowCount,
+          scheduledChunks,
+          cancelled: false,
+          totalMs: performance.now() - startedAt
+        }
+        await context.close()
+        return { ...result, contextState: context.state }
+      }
+      const scenarios = {
+        normal: [
+          { atMs: 40, value: 0.2 },
+          { atMs: 100, value: -0.2 },
+          { atMs: 180, value: 0.1 }
+        ],
+        jitter: [
+          { atMs: 40, value: 0.2 },
+          { atMs: 260, value: -0.2 },
+          { atMs: 340, value: 0.1 }
+        ],
+        cancel: [
+          { atMs: 40, value: 0.2 },
+          { atMs: 100, value: -0.2 },
+          { atMs: 180, value: 0.1 }
+        ]
+      }
+      window.runProviderStreamingPoc = async (provider, scenario = 'normal') => {
+        const result = await playChunks(
+          scenarios[scenario],
+          scenario === 'cancel' ? 120 : undefined
+        )
+        const baselineFirstAudioMs =
+          scenario === 'cancel' ? Infinity : scenarios[scenario].at(-1).atMs
+        return { provider, scenario, baselineFirstAudioMs, ...result }
+      }
+      document.querySelector('#run').addEventListener('click', async () => {
+        output.textContent = JSON.stringify(
+          await window.runProviderStreamingPoc('bailian'),
+          null,
+          2
+        )
+      })
+    </script>
+  </body>
+</html>
