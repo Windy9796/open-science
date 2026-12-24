@@ -347,6 +347,74 @@ describe('answer speech cache and metrics', () => {
     await owner.close()
   })
 
+  it('binds the actual worker voice to the local cache identity and isolates previews', async () => {
+    const messages: { text: string; input: { voice: string } }[] = []
+    vi.mocked(forkSpeechProcess).mockImplementation(() => {
+      const child = Object.assign(new EventEmitter(), {
+        kill: (): boolean => child.emit('exit', 0),
+        send: (message: (typeof messages)[number]): void => {
+          messages.push(message)
+          child.emit('message', {
+            kind: 'speech-result',
+            lane: 0,
+            audio: { sampleRate: 24000, samples: Float32Array.of(0.1) }
+          })
+        }
+      })
+      return child as never
+    })
+    const net = vi.fn()
+    let language: 'zh' | 'ja' = 'zh'
+    let revision = 'current'
+    const release = vi.fn()
+    const resolve = vi.fn(async () => ({ kind: 'local' as const, language }))
+    const owner = new AnswerSpeechOwner(
+      { resolve },
+      {
+        acquireUse: async () => ({
+          revision,
+          assets: [
+            {
+              file: 'model_quantized.onnx',
+              path: '/fixture/model_quantized.onnx',
+              size: 1,
+              sha256: 'test'
+            }
+          ],
+          release
+        }),
+        getSnapshot: async () => ({ installedRevision: 'current' }) as never
+      },
+      net
+    )
+    const repeat = (): ReturnType<typeof pullAll> => pullAll(owner, client, request('研究'))
+    await repeat()
+    await repeat()
+    language = 'ja'
+    await repeat()
+    language = 'zh'
+    await repeat()
+    expect(messages.map((m) => m.input.voice)).toEqual(['zm_yunyang', 'jf_alpha'])
+    resolve.mockClear()
+    for (let i = 0; i < 2; i++)
+      await owner.readSegment(
+        client,
+        { ...request('must not be sent'), localPreviewLanguage: 'zh' },
+        signal
+      )
+    expect(resolve).not.toHaveBeenCalled()
+    expect(messages).toHaveLength(4)
+    expect(messages.at(-1)).toMatchObject({
+      text: expect.stringContaining('中文试听'),
+      input: { voice: 'zm_yunyang' }
+    })
+    revision = 'changed'
+    await expect(pullAll(owner, client, request('new content'))).rejects.toThrow('changed')
+    expect(release).toHaveBeenCalledTimes(5)
+    expect(net).not.toHaveBeenCalled()
+    await owner.close()
+  })
+
   it('evicts the least recently used answer after three cached answers', async () => {
     const { transport, resolve } = remote()
     const owner = new AnswerSpeechOwner(

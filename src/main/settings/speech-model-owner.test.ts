@@ -73,13 +73,18 @@ it.each(['', 'pt-BR'])(
 it('stores the local Kokoro language for AI answers without changing research-film defaults', async () => {
   const owner = new SpeechModelOwner(repo)
   const before = await owner.snapshot()
-  expect(before.localLanguage).toBe('en')
+  expect(before.localAnswer).toBeUndefined()
+  expect(await owner.resolve('assistant')).toEqual({
+    kind: 'local',
+    language: 'en',
+    voice: 'af_heart'
+  })
   const after = await owner.mutate({
     kind: 'set-local-language',
     language: 'zh',
     revision: before.revision
   })
-  expect(after.localLanguage).toBe('zh')
+  expect(after.localAnswer).toBe('zh')
   expect(await owner.resolve('assistant')).toMatchObject({
     kind: 'local',
     language: 'zh',
@@ -648,4 +653,56 @@ it.each([
   'https://example.org/#test'
 ])('rejects unsafe or ambiguous base %s', (url) => {
   expect(speechBaseUrl.safeParse(url).success).toBe(false)
+})
+
+it('keeps a local answer override private across restart, default changes and downgrade', async () => {
+  const owner = new SpeechModelOwner(repo)
+  const saved = await owner.mutate(save)
+  const cloud = await owner.mutate({
+    kind: 'bind',
+    target: 'default',
+    binding,
+    revision: saved.revision
+  })
+  const local = await owner.mutate({
+    kind: 'set-local-language',
+    language: 'zh',
+    revision: cloud.revision
+  })
+  expect(local.defaultBinding).toEqual(binding)
+  await repo.setLocalePreference('en')
+  const fresh = new SpeechModelOwner(new SettingsRepository(dir))
+  expect(await fresh.resolve('assistant')).toEqual({
+    kind: 'local',
+    language: 'zh',
+    voice: 'zm_yunyang'
+  })
+  expect(await fresh.resolve('film')).toMatchObject({ kind: 'external' })
+  const path = join(dir, 'settings.json')
+  const stored = JSON.parse(await readFile(path, 'utf8'))
+  expect(stored).not.toHaveProperty('speechDefaultBinding')
+  expect(stored).not.toHaveProperty('speechAssistantBinding')
+  stored.speechLocalAnswer.language = 'unsupported'
+  await writeFile(path, JSON.stringify(stored))
+  expect(await fresh.resolve('assistant')).toEqual({ kind: 'unavailable' })
+  await fresh.mutate({ kind: 'bind', target: 'assistant', revision: local.revision })
+  expect(await fresh.resolve('assistant')).toMatchObject({ kind: 'external' })
+})
+it('migrates a previous non-English preference only for local answers', async () => {
+  const path = join(dir, 'settings.json')
+  const owner = new SpeechModelOwner(repo)
+  const saved = await owner.mutate(save)
+  const stored = JSON.parse(await readFile(path, 'utf8'))
+  await writeFile(path, JSON.stringify({ ...stored, speechLocalLanguage: 'zh' }))
+  expect(await owner.resolve('assistant')).toMatchObject({ kind: 'local', voice: 'zm_yunyang' })
+  await writeFile(
+    path,
+    JSON.stringify({
+      ...stored,
+      speechRevision: saved.revision,
+      speechDefaultBinding: binding,
+      speechLocalLanguage: 'zh'
+    })
+  )
+  expect(await owner.resolve('assistant')).toMatchObject({ kind: 'external' })
 })

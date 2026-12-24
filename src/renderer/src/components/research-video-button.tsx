@@ -52,7 +52,11 @@ import {
   RESEARCH_FILM_CHINESE_CAPTION_REQUIRED,
   RESEARCH_FILM_ENGLISH_NARRATION_REQUIRED
 } from '@aipoch/research-film/contracts'
-import { localModelDownloadProgress, type LocalModelSnapshot } from '../../../shared/local-models'
+import {
+  compatibleEnglishNarration,
+  localModelDownloadProgress,
+  type LocalModelSnapshot
+} from '../../../shared/local-models'
 import type {
   FilmClientResult as ResearchVideoPresentation,
   ResearchVideoPresentationRequest,
@@ -81,7 +85,9 @@ const missingRuntime =
   'Set up the selected agent runtime in Settings before generating a research film.'
 
 const narrationReady = (model: LocalModelSnapshot | undefined): boolean =>
-  model?.availability === 'ready' && !model.updateAvailable
+  model?.availability === 'ready' &&
+  (!model.updateAvailable ||
+    compatibleEnglishNarration(model.installedRevision, model.recommendedRevision))
 
 const filmInProgress = (status: ResearchVideoPresentationStatus | undefined): boolean =>
   !!(

@@ -713,10 +713,9 @@ export const sanitizeSpeechSettings = (
 ): Pick<
   StoredSettings,
   | 'speechServices'
-  | 'speechLocalLanguage'
   | 'filmSpeech'
   | 'speechRevision'
-  | 'speechLocalLanguage'
+  | 'speechLocalAnswer'
   | 'speechDefaultBinding'
   | 'speechAssistantBinding'
   | 'speechFilmBinding'
@@ -728,23 +727,39 @@ export const sanitizeSpeechSettings = (
   }
   // Older builds only authorized film narration. Some development builds also
   // mirrored an explicit shared default into filmSpeech; never revive that mirror.
-  const legacyFilm = ['speechDefaultBinding', 'speechAssistantBinding', 'speechFilmBinding'].some(
-    (field) => Object.hasOwn(value, field)
-  )
+  const legacyFilm = [
+    'speechDefaultBinding',
+    'speechAssistantBinding',
+    'speechFilmBinding',
+    'speechLocalAnswer'
+  ].some((field) => Object.hasOwn(value, field))
     ? undefined
     : speechBindingSchema.safeParse(value.filmSpeech).data
   const defaultBinding = speechBindingSchema.safeParse(value.speechDefaultBinding).data
   const assistantBinding = speechBindingSchema.safeParse(value.speechAssistantBinding).data
   const filmBinding = speechBindingSchema.safeParse(value.speechFilmBinding).data
   const revision = z.uuid().safeParse(value.speechRevision).data
-  const localLanguage = localSpeechLanguageSchema.safeParse(value.speechLocalLanguage).data
+  // The first development build persisted an English preference even when inheriting a voice.
+  const oldLanguage = localSpeechLanguageSchema.safeParse(value.speechLocalLanguage).data
+  const local = value.speechLocalAnswer
+  const language = Object.hasOwn(value, 'speechLocalAnswer')
+    ? (localSpeechLanguageSchema.safeParse(isRecord(local) ? local.language : undefined).data ??
+      'unavailable')
+    : !assistantBinding && !defaultBinding && oldLanguage !== 'en'
+      ? oldLanguage
+      : undefined
+  const nestedDefault = isRecord(local)
+    ? speechBindingSchema.safeParse(local.defaultBinding).data
+    : undefined
   return {
     ...(services?.length ? { speechServices: services } : {}),
     ...(revision && { speechRevision: revision }),
-    ...(localLanguage && { speechLocalLanguage: localLanguage }),
+    ...(language && {
+      speechLocalAnswer: { language, ...(nestedDefault && { defaultBinding: nestedDefault }) }
+    }),
     ...(legacyFilm && { filmSpeech: legacyFilm }),
-    ...(defaultBinding && { speechDefaultBinding: defaultBinding }),
-    ...(assistantBinding && { speechAssistantBinding: assistantBinding }),
+    ...(!language && defaultBinding && { speechDefaultBinding: defaultBinding }),
+    ...(!language && assistantBinding && { speechAssistantBinding: assistantBinding }),
     ...(filmBinding && { speechFilmBinding: filmBinding })
   }
 }

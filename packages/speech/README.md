@@ -33,3 +33,22 @@ region or bill the same text twice.
 Both adapters decode ordered base64 chunks as mono 24 kHz PCM16. Only the complete sample is
 returned to previews or film generation. This does not enable streaming playback or expose a new
 CLI/MCP operation. The user configures credentials and explicitly selects a voice in Settings.
+
+## Local answer voices (development validation)
+
+The English v2 bundle stays usable on the same platform. The v3 catalog downloads the five
+Kokoro v1.0 voice tensors and offline pronunciation data together. The host checks immutable CDN
+objects first, then the pinned Hugging Face source, validating both size and SHA-256. The
+English-only `kokoro-js` front end remains the film default. Other answer voices use the same
+ONNX weights with a language-specific front end and a single style row per phoneme block.
+They stay out of the packaged voice picker until human listening and platform validation.
+
+Data sources (exact revisions, filenames and checksums are in `src/runtime-assets.json`):
+
+- `onnx-community/Kokoro-82M-v1.0-ONNX`: model and five voice tensors.
+- `csukuangfj/kokoro-multi-lang-v1_0`: Mandarin word/character pronunciations; include LICENSE.
+- `ExNihilus/mecab-ipadic-utf8`: Japanese readings; include COPYING and NOTICE.md. Select the
+  lowest-cost entry for a matching surface, not full contextual morphological analysis.
+- `smile-forge/kokoro-lexicons-fr-de`: French pronunciation dictionary (CC0-1.0). Unknown
+  words fail explicitly. Spanish uses spelling and stress rules. Mixed text, names, numbers
+  and abbreviations require listening tests; these front ends do not translate the answer.

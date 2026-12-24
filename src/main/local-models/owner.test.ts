@@ -1675,3 +1675,47 @@ it('routes the narration bundle through the CDN and reuses the installed bundle'
   expect(net.fetch).toHaveBeenCalledTimes(fixture.assets.length)
   await owner.close()
 })
+
+it('keeps verified same-platform v2 English usable until a complete v3 upgrade', async () => {
+  const root = await prepare()
+  const old = revision('kokoro-node-v2-darwin-arm64')
+  const next = {
+    revision: 'kokoro-node-v3-darwin-arm64',
+    assets: [...old.assets, { ...revision('voice', updated).assets[0], file: 'voice.bin' }]
+  }
+  const options = {
+    namespace: 'research-narration',
+    dataRoot: () => root,
+    requireRecommendedRevision: true
+  }
+  const legacy = createLocalModelOwner({ ...options, revisions: [old], download: installFile })
+  await legacy.install()
+  await waitForIdle(legacy)
+  await legacy.close()
+  const download = vi
+    .fn(async (_url: string, path: string) => {
+      await writeFile(path, updated)
+      return path
+    })
+    .mockRejectedValueOnce(new Error('offline'))
+  const owner = createLocalModelOwner({ ...options, revisions: [next, old], download })
+  await owner.install()
+  await waitForIdle(owner)
+  expect(await owner.getSnapshot()).toMatchObject({
+    installedRevision: old.revision,
+    updateAvailable: true,
+    availability: 'ready'
+  })
+  const lease = await owner.acquireUse()
+  expect(lease.revision).toBe(old.revision)
+  lease.release()
+  await owner.install()
+  await waitForIdle(owner)
+  expect(await owner.getSnapshot()).toMatchObject({
+    installedRevision: next.revision,
+    updateAvailable: false
+  })
+  expect(download).toHaveBeenCalledTimes(2)
+  expect(download.mock.calls.every(([url]) => url.includes('/voice/'))).toBe(true)
+  await owner.close()
+})

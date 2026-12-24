@@ -4,7 +4,11 @@ import { constants, createReadStream, type BigIntStats } from 'node:fs'
 import { copyFile, link, lstat, mkdir, readdir, rename, rmdir, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { LOCAL_MODEL_NOT_INSTALLED, type LocalModelSnapshot } from '../../shared/local-models'
+import {
+  compatibleEnglishNarration,
+  LOCAL_MODEL_NOT_INSTALLED,
+  type LocalModelSnapshot
+} from '../../shared/local-models'
 import {
   DownloadChecksumError,
   isResumeMetadataTempPath,
@@ -460,7 +464,14 @@ export const createLocalModelOwner = (
         if (speech && !managementAtAcquisition) applyInstalled(undefined)
         throw new Error(LOCAL_MODEL_NOT_INSTALLED)
       }
-      if (dependencies.requireRecommendedRevision && installed.revision !== recommended.revision)
+      if (
+        dependencies.requireRecommendedRevision &&
+        installed.revision !== recommended.revision &&
+        !(
+          namespace === 'research-narration' &&
+          compatibleEnglishNarration(installed.revision, recommended.revision)
+        )
+      )
         throw new Error(
           speech
             ? 'Update the speech engine before recording.'
@@ -556,7 +567,8 @@ export const createLocalModelOwner = (
           staged.push(asset)
         }
         const missingBytes = missingAssets.reduce((sum, asset) => sum + asset.size, 0)
-        const total = speech ? missingBytes : bytes(recommended)
+        const total =
+          speech || namespace === 'research-narration' ? missingBytes : bytes(recommended)
         let completed = total - missingBytes
         snapshot = { ...snapshot, downloadBytes: total, transferredBytes: completed }
         for (const asset of missingAssets) {

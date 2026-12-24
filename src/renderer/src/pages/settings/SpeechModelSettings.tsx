@@ -46,10 +46,11 @@ import {
   type SpeechVendorId,
   type SpeechServiceRecord as SpeechService,
   type SpeechSnapshot,
-  localSpeechLanguages,
+  type LocalSpeechLanguage,
   localSpeechLanguageSchema
 } from '../../../../shared/speech-model-settings'
 import { SettingsFormFooter, SettingsListAddAction, SettingsIconAction } from './SettingsLayout'
+import { LocalSpeechPreview } from './SpeechPreviewAudio'
 import { useSpeechPreview } from './SpeechServiceTest'
 import { editorModels, nextChoiceDefaults, voicesFor } from './speech-voice-presets'
 import { ProviderPicker, SelectedProviderCard } from './ProviderKindPicker'
@@ -76,7 +77,10 @@ export function SpeechSelector({
     binding ? `${binding.serviceId}:${binding.choiceId}` : 'local'
   const defaultBinding = snapshot?.defaultBinding ?? undefined
   const filmBinding = resolveSpeechFilmOverride(snapshot)
-  const assistantBinding = snapshot?.assistantBinding ?? defaultBinding
+  const localAnswer = snapshot?.localAnswer
+  const assistantBinding = localAnswer ? undefined : (snapshot?.assistantBinding ?? defaultBinding)
+  const localLabel = (language: LocalSpeechLanguage): string =>
+    `${t('Local Kokoro')} · ${filmLanguageName(language, t)}`
   const options =
     snapshot?.services.flatMap((s) =>
       s.choices.map((c) => ({
@@ -102,7 +106,7 @@ export function SpeechSelector({
       : [
           {
             id: 'local',
-            label: `${t('Local Kokoro')} · ${filmLanguageName(snapshot?.localLanguage ?? 'en', t)}`,
+            label: localLabel('en'),
             binding: undefined
           }
         ]),
@@ -110,6 +114,16 @@ export function SpeechSelector({
   ]
   const saveBinding = (target: SpeechBindingTarget, value: string): void => {
     if (!snapshot) return
+    if (target === 'assistant' && value.startsWith('local:')) {
+      const language = localSpeechLanguageSchema.safeParse(value.slice(6))
+      if (language.success)
+        void run({
+          kind: 'set-local-language',
+          language: language.data,
+          revision: snapshot.revision
+        })
+      return
+    }
     const option = options.find((o) => o.id === value)
     if (value !== 'default' && value !== 'local' && (!option || option.disabled)) return
     void run({
@@ -119,21 +133,23 @@ export function SpeechSelector({
       binding: option?.binding
     })
   }
-  const saveLocalLanguage = (language: string): void => {
-    if (!snapshot) return
-    const parsed = localSpeechLanguageSchema.safeParse(language)
-    if (!parsed.success) return
-    void run({
-      kind: 'set-local-language',
-      language: parsed.data,
-      revision: snapshot.revision
-    })
-  }
   const value = optionKey(defaultBinding)
   const filmValue = filmBinding ? optionKey(filmBinding) : 'default'
-  const assistantValue = snapshot?.assistantBinding ? optionKey(assistantBinding) : 'default'
+  const assistantValue = localAnswer
+    ? `local:${localAnswer}`
+    : snapshot?.assistantBinding
+      ? optionKey(assistantBinding)
+      : 'default'
   const local = !!snapshot && !defaultBinding
-  const model = useVoiceModelSnapshot(active && local ? 'research-narration' : undefined)
+  const canSelectLocal = !!snapshot?.availableLocalLanguages?.length
+  const model = useVoiceModelSnapshot(
+    active && (local || localAnswer || canSelectLocal) ? 'research-narration' : undefined
+  )
+  const ready = model.snapshot?.availability === 'ready' && !model.failed
+  const languages = snapshot?.availableLocalLanguages ?? ['en']
+  const selectedLocal: LocalSpeechLanguage | 'unavailable' | undefined = assistantBinding
+    ? undefined
+    : (localAnswer ?? languages[0])
   const status = narrationStatus(t, model.snapshot, model.failed)
   return (
     <div className="space-y-3 py-3">
@@ -177,27 +193,6 @@ export function SpeechSelector({
           {t('Speech services')}
         </Button>
       </div>
-      {local && snapshot && (
-        <div className="grid gap-1.5">
-          <Label className={fieldLabelClassName}>{t('Local Kokoro language')}</Label>
-          <Select
-            disabled={busy}
-            value={snapshot.localLanguage ?? 'en'}
-            onValueChange={saveLocalLanguage}
-          >
-            <SelectTrigger aria-label={t('Local Kokoro language')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {localSpeechLanguages.map((language) => (
-                <SelectItem key={language} value={language}>
-                  {filmLanguageName(language, t)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
       {local ? (
         <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
           {status.needsInstall && <span>{t('Install before first use.')}</span>}
@@ -240,6 +235,20 @@ export function SpeechSelector({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-w-[var(--radix-select-content-available-width)]">
+                {localAnswer === 'unavailable' && (
+                  <SelectItem value="local:unavailable" disabled>
+                    {t('Unavailable')}
+                  </SelectItem>
+                )}
+                {languages.map((language) => (
+                  <SelectItem
+                    key={language}
+                    value={`local:${language}`}
+                    disabled={language !== 'en' && (!ready || model.snapshot?.updateAvailable)}
+                  >
+                    {localLabel(language)}
+                  </SelectItem>
+                ))}
                 {selectOptions(true).map((o) => (
                   <SelectItem key={o.id} disabled={o.disabled ?? false} value={o.id}>
                     <span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span>
@@ -247,6 +256,39 @@ export function SpeechSelector({
                 ))}
               </SelectContent>
             </Select>
+            {!local &&
+              (selectedLocal ||
+                (canSelectLocal && (!ready || model.snapshot?.updateAvailable))) && (
+                <Button
+                  variant="link"
+                  size="xs"
+                  className="h-auto w-fit whitespace-normal px-0"
+                  disabled={busy}
+                  onClick={() => onManage('local')}
+                >
+                  {t('Manage local model')} · {status.label} <ArrowRight aria-hidden="true" />
+                </Button>
+              )}
+            {selectedLocal === 'unavailable' ? (
+              <Alert
+                level="warning"
+                variant="inline"
+                description={t('Select an available voice for AI answers.')}
+              />
+            ) : (
+              selectedLocal &&
+              active &&
+              ready &&
+              (selectedLocal === 'en' || !model.snapshot?.updateAvailable) &&
+              typeof window.api?.speech?.readAnswerSegment === 'function' && (
+                <LocalSpeechPreview key={selectedLocal} language={selectedLocal} />
+              )
+            )}
+            {languages.length > 1 && model.snapshot?.updateAvailable && (
+              <p className="text-xs text-muted-foreground">
+                {t('Update the local model to use more languages for AI answers.')}
+              </p>
+            )}
             {assistantBinding && (
               <p className="text-xs text-muted-foreground">
                 {t(

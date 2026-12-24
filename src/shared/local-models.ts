@@ -92,6 +92,15 @@ export type LocalModelSnapshot = Readonly<{
   selectedOcrLanguages?: readonly OcrLanguage[]
 }>
 
+// Only the previous English bundle for the exact same platform remains runnable.
+export const compatibleEnglishNarration = (
+  installed: string | undefined,
+  recommended: string
+): boolean =>
+  !!installed &&
+  recommended.startsWith('kokoro-node-v3-') &&
+  installed === recommended.replace('kokoro-node-v3-', 'kokoro-node-v2-')
+
 export const localModelDownloadProgress = (snapshot: LocalModelSnapshot): DownloadProgress =>
   snapshot.downloadProgress ?? {
     phase: 'downloading',

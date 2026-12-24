@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import {
+  localSpeechLanguageSchema,
+  type LocalSpeechLanguage,
   speechModels,
   validCloudVoice,
   speechLanguageSchema,
@@ -25,20 +27,13 @@ const voiceId = z
   .refine((value) => !/^data:/i.test(value))
 export type { SpeechVendorId }
 
-export const localSpeechLanguages = ['en', 'zh', 'ja', 'es', 'fr'] as const
-export const localSpeechLanguageSchema = z.enum(localSpeechLanguages)
-export type LocalSpeechLanguage = z.infer<typeof localSpeechLanguageSchema>
+export {
+  localSpeechLanguages,
+  localSpeechLanguageSchema,
+  localKokoroVoice,
+  type LocalSpeechLanguage
+} from '@aipoch/speech/contracts'
 
-export const localKokoroVoices: Readonly<Record<LocalSpeechLanguage, string>> = {
-  en: 'af_heart',
-  zh: 'zm_yunyang',
-  ja: 'jf_alpha',
-  es: 'ef_dora',
-  fr: 'ff_siwis'
-}
-
-export const localKokoroVoice = (language: LocalSpeechLanguage): string =>
-  localKokoroVoices[language]
 export function hasDuplicateSpeechChoices(
   choices: readonly { modelId: string; voiceId: string; language: string }[]
 ): boolean {
@@ -148,7 +143,8 @@ export type SpeechMutation = z.infer<typeof speechMutationSchema>
 export type SpeechTest = z.infer<typeof speechTestSchema>
 export type SpeechSnapshot = {
   revision: string
-  localLanguage?: LocalSpeechLanguage
+  localAnswer?: LocalSpeechLanguage | 'unavailable'
+  availableLocalLanguages?: readonly LocalSpeechLanguage[]
   services: Array<SpeechServiceRecord & { maskedKey?: string; configured: boolean }>
   // Explicit null keeps a local default stable across JSON IPC serialization.
   defaultBinding?: SpeechBinding | null

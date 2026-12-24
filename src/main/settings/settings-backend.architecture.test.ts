@@ -730,7 +730,7 @@ describe('Settings backend ownership architecture', () => {
       'speechAssistantBinding',
       'speechDefaultBinding',
       'speechFilmBinding',
-      'speechLocalLanguage',
+      'speechLocalAnswer',
       'speechRevision',
       'speechServices',
       'subagentModel',

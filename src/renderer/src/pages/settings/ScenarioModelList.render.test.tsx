@@ -139,6 +139,53 @@ describe('ScenarioModelList', () => {
     }
   )
 
+  it('shows the local language only in the answer selector even with an external default', async () => {
+    const binding = { serviceId: 'service', choiceId: 'voice' }
+    const readAnswerSegment = vi.fn(() => new Promise(() => {}))
+    const cancelReadAnswer = vi.fn(async () => {})
+    vi.stubGlobal('api', {
+      settings: {
+        ...window.api.settings,
+        getSpeechModels: async () => ({
+          services: [
+            {
+              id: 'service',
+              name: 'Lab',
+              configured: true,
+              choices: [{ id: 'voice', modelId: 'example', voiceId: 'voice', language: 'en' }]
+            }
+          ],
+          defaultBinding: binding,
+          localAnswer: 'zh',
+          availableLocalLanguages: ['en', 'zh', 'ja', 'es', 'fr']
+        })
+      },
+      speech: { readAnswerSegment, cancelReadAnswer },
+      localModels: {
+        getSnapshot: async () => ({ availability: 'ready', recommendedRevision: 'current' })
+      }
+    })
+    const root = renderList(vi.fn())
+    await act(async () => rowButton('Text to speech')!.click())
+    expect(document.querySelector('[aria-label="Default voice"]')?.textContent).toContain('Lab')
+    expect(document.querySelector('[aria-label="AI answer voice"]')?.textContent).toContain(
+      'Chinese'
+    )
+    expect(document.querySelector('[aria-label="Research film voice"]')?.textContent).toContain(
+      'Same as default voice'
+    )
+    expect(document.body.textContent).not.toContain('Reading aloud sends the AI answer text')
+    const preview = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Test voice'
+    )!
+    await act(async () => preview.click())
+    expect(readAnswerSegment).toHaveBeenCalledWith(
+      expect.objectContaining({ localPreviewLanguage: 'zh', content: '' })
+    )
+    act(() => root.unmount())
+    expect(cancelReadAnswer).toHaveBeenCalledOnce()
+  })
+
   it('does not fall back to Kokoro when an external binding is missing', async () => {
     const getSnapshot = vi.fn()
     vi.stubGlobal('api', {

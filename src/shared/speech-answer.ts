@@ -1,3 +1,4 @@
+import { localSpeechLanguageSchema } from '@aipoch/speech/contracts'
 import { z } from 'zod'
 
 export const MAX_SPEECH_ANSWER_SEGMENTS = 128
@@ -9,6 +10,7 @@ export const speechSegmentRequestSchema = z.union([
     requestId: z.uuid(),
     messageId: z.string().min(1).max(1024),
     content: z.string().max(200_000),
+    localPreviewLanguage: localSpeechLanguageSchema.optional(),
     sequence: z.literal(0)
   }),
   z.strictObject({

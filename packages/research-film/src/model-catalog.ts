@@ -41,17 +41,17 @@ const target = `${process.platform}/${process.arch}`
 const targets = ['darwin/arm64', 'darwin/x64', 'linux/arm64', 'linux/x64', 'win32/x64']
 if (!targets.includes(target)) throw new Error(`Research narration is not supported on ${target}`)
 export const RESEARCH_NARRATION_MODELS: readonly ModelRevision[] = [
-  ...[target, ...targets.filter((entry) => entry !== target)].map((entry) => ({
-    revision: `kokoro-node-v2-${entry.replace('/', '-')}`,
-    assets: [
-      ...WEIGHTS[0].assets,
-      ...narrationRuntimeAssets(entry).map(({ file, url, size, sha256 }) => ({
-        file,
-        url,
-        size,
-        sha256
-      }))
-    ]
-  })),
+  ...[3, 2].flatMap((version) =>
+    [target, ...targets.filter((entry) => entry !== target)].map((entry) => ({
+      revision: `kokoro-node-v${version}-${entry.replace('/', '-')}`,
+      assets: [
+        ...WEIGHTS[0].assets,
+        ...narrationRuntimeAssets(entry)
+          // Old receipts describe the English-only bundle, never the new optional languages.
+          .filter((asset) => version === 3 || !asset.language || asset.language === 'en')
+          .map(({ file, url, size, sha256 }) => ({ file, url, size, sha256 }))
+      ]
+    }))
+  ),
   ...WEIGHTS
 ]

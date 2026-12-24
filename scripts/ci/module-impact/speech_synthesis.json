@@ -11,6 +11,7 @@
     "packages/speech/src/bailian.ts",
     "packages/speech/src/contracts.ts",
     "packages/speech/src/index.ts",
+    "packages/speech/src/kokoro-frontend.ts",
     "packages/speech/src/kokoro-duration.test.ts",
     "packages/speech/src/kokoro-duration.ts",
     "packages/speech/src/kokoro.test.ts",

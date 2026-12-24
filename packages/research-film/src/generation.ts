@@ -55,7 +55,7 @@ export type ResearchVideoSpeechInput = {
   modelDirectory: string
   runtimeDirectory: string
   threads: number
-  voice?: string
+  voice?: import('@aipoch/speech/contracts').KokoroVoice
 }
 export type ResearchVideoSpeechResult = {
   kind: 'speech-result'

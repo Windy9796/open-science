@@ -1,3 +1,9 @@
+import { kokoroIdentity } from '@aipoch/speech/kokoro'
+import {
+  localKokoroVoice,
+  type KokoroVoice,
+  type LocalSpeechLanguage
+} from '@aipoch/speech/contracts'
 import { createHash } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -31,8 +37,11 @@ import {
   type SpeechSegmentResult
 } from '../../shared/speech-answer'
 import { extractSpeakableAnswer, splitSpeakableAnswer } from './answer-text'
-import type { SpeechModelOwner } from '../settings/speech-model-owner'
-import { localKokoroVoice, type LocalSpeechLanguage } from '../../shared/speech-model-settings'
+import {
+  availableLocalLanguages,
+  previewText,
+  type SpeechModelOwner
+} from '../settings/speech-model-owner'
 
 type SpeechProviderKind = 'local' | 'external'
 
@@ -106,8 +115,6 @@ const MAX_ANSWER_SPEECH_CACHE_ENTRIES = 3
 const MAX_ANSWER_SPEECH_CACHE_BYTES = 16 * 1024 * 1024
 const ANSWER_SPEECH_CACHE_TTL_MS = 10 * 60_000
 const ANSWER_SPEECH_PIPELINE_VERSION = 'answer-speech-v1'
-const localSpeechIdentity = (language: LocalSpeechLanguage): string =>
-  `kokoro-js-1.2.1/${localKokoroVoice(language)}/q8/speed-1`
 // Even an 8 MiB, 8 kHz PCM16 segment plays in less than nine minutes.
 const PULL_IDLE_MS = 10 * 60_000
 
@@ -128,7 +135,8 @@ const reportAnswerSpeechMetric: AnswerSpeechMetricReporter = (metric) => {
 const createLocalSynthesizer = async (
   models: Pick<LocalModelOwner, 'acquireUse'>,
   signal: AbortSignal,
-  voice = 'af_heart'
+  voice: KokoroVoice,
+  revision: string | undefined
 ): Promise<{ synthesizer: SpeechSynthesizer; close: () => Promise<void> }> => {
   signal.throwIfAborted()
   const lease = await models.acquireUse()
@@ -136,6 +144,8 @@ const createLocalSynthesizer = async (
   let child: ReturnType<typeof forkSpeechProcess> | undefined
   try {
     signal.throwIfAborted()
+    if (revision !== lease.revision)
+      throw new Error('Local speech model changed. Retry reading aloud.')
     const model = lease.assets.find((asset) => asset.file === 'model_quantized.onnx')
     if (!model)
       throw new Error('Install or update Research narration in Settings before reading aloud.')
@@ -178,6 +188,7 @@ const createLocalSynthesizer = async (
           text,
           input: {
             kind: 'speech',
+            voice,
             modelDirectory,
             runtimeDirectory: runtimePath,
             threads: 1
@@ -185,7 +196,7 @@ const createLocalSynthesizer = async (
         })
       })
     const synthesizer: SpeechSynthesizer = {
-      identity: `kokoro-js-1.2.1/${voice}/q8/speed-1`,
+      identity: kokoroIdentity(1, voice),
       synthesize
     }
     const close = (): Promise<void> =>
@@ -306,21 +317,26 @@ export class AnswerSpeechOwner {
     content: string,
     signal: AbortSignal,
     metrics: SpeechGenerationContext,
-    startedAt: number
+    startedAt: number,
+    preview?: LocalSpeechLanguage
   ): AsyncGenerator<string, string> {
     let providerKind: SpeechProviderKind | undefined
     let cacheHit = false
     let segmentCount = 0
     let totalAudioBytes = 0
     try {
-      const text = extractSpeakableAnswer(content)
+      if (preview && !availableLocalLanguages().includes(preview))
+        throw new Error('Unsupported local language.')
+      const text = preview ? previewText[preview] : extractSpeakableAnswer(content)
       if (!text || text.length > MAX_SPEAKABLE_ANSWER_CHARS)
         throw new Error('Invalid answer length for speech.')
       const segments = splitSpeakableAnswer(text)
       if (segments.length > MAX_SPEECH_ANSWER_SEGMENTS)
         throw new Error('The answer has too many speech segments.')
       segmentCount = segments.length
-      const target = await this.speechModels.resolve('assistant')
+      const target = preview
+        ? { kind: 'local' as const, language: preview }
+        : await this.speechModels.resolve('assistant')
       signal.throwIfAborted()
       if (target.kind !== 'external' && target.kind !== 'local')
         throw new Error('The selected speech service is unavailable.')
@@ -328,12 +344,21 @@ export class AnswerSpeechOwner {
       metrics.providerKind = providerKind
       metrics.segmentCount = segmentCount
       metrics.cacheHit = false
+      const language = target.kind === 'local' ? (target.language ?? 'en') : 'en'
+      const voice = localKokoroVoice(language)
+      const installed = target.kind === 'local' ? await this.localModels.getSnapshot() : undefined
+      signal.throwIfAborted()
+      if (
+        target.kind === 'local' &&
+        (!installed?.installedRevision || (voice !== 'af_heart' && installed.updateAvailable))
+      )
+        throw new Error('Install or update local speech before reading aloud.')
       const speechIdentity =
         target.kind === 'external'
           ? remoteSpeechIdentity(target.speech)
-          : `${localSpeechIdentity(target.language ?? 'en')}/${(await this.localModels.getSnapshot()).installedRevision ?? 'unavailable'}`
+          : `${kokoroIdentity(1, voice)}/${language}/${installed?.installedRevision}`
       const key = this.cacheKey(text, speechIdentity)
-      const cached = this.getCached(key)
+      const cached = preview ? undefined : this.getCached(key)
       if (cached) {
         cacheHit = true
         metrics.cacheHit = true
@@ -376,18 +401,18 @@ export class AnswerSpeechOwner {
             maxResponseBytes: 16 * 1024 * 1024
           })
         } else if (target.kind === 'local') {
-          const localLanguage = target.language ?? 'en'
           local = await createLocalSynthesizer(
             this.localModels,
             signal,
-            localKokoroVoice(localLanguage)
+            voice,
+            installed?.installedRevision
           )
           synthesizer = local.synthesizer
         } else {
           throw new Error('The selected speech service is unavailable.')
         }
         let seconds = 0
-        let cacheable = true
+        let cacheable = !preview
         let cacheCandidateBytes = 0
         const cacheCandidate: CachedSpeechSegment[] = []
         for (const [index, segment] of segments.entries()) {
@@ -494,7 +519,8 @@ export class AnswerSpeechOwner {
           request.content,
           controller.signal,
           metrics,
-          startedAt
+          startedAt,
+          request.localPreviewLanguage
         ),
         sequence: 0,
         busy: false,

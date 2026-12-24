@@ -19,6 +19,8 @@ vi.mock('./kokoro-duration.js', () => ({
   KOKORO_DURATION_OUTPUT: 'duration'
 }))
 
+import { normalizeKokoroText } from './kokoro-frontend.js'
+import { gzipSync } from 'node:zlib'
 import { createKokoroNarrator } from './kokoro.js'
 
 beforeEach(() => {
@@ -52,6 +54,13 @@ beforeEach(() => {
       }
     },
     '@huggingface/transformers': {
+      Tensor: class {
+        constructor(
+          readonly type: string,
+          readonly data: Float32Array,
+          readonly dims: number[]
+        ) {}
+      },
       env: state.env,
       AutoTokenizer: { from_pretrained: state.tokenizer },
       StyleTextToSpeech2Model: { from_pretrained: state.weights }
@@ -71,22 +80,74 @@ beforeEach(() => {
 })
 
 describe('Kokoro duration adapter', () => {
-  it('uses the selected built-in voice in synthesis and identity', async () => {
-    const narrator = await createKokoroNarrator(
-      'models',
-      'runtime',
-      undefined,
-      false,
-      1,
-      'zm_yunyang'
+  it.each([
+    ['zm_yunyang', 'zh', '你好', '你好 n i ↓ x a u ↓', 'ni↓xau↓'],
+    ['jf_alpha', 'ja', '研究', '研究\t1\t1\t0\tケンキュウ', 'keɴkʲuː'],
+    ['ff_siwis', 'fr', 'Bonjour', 'bonjour\tbɔ̃ʒˈuʁ', 'bɔ̃ʒˈuʁ'],
+    ['ef_dora', 'es', 'Hola', '', 'ˈola']
+  ] as const)(
+    'feeds %s phonemes and style to ONNX instead of English generate()',
+    async (voice, language, text, dict, phones) => {
+      const styles = Buffer.alloc(522240)
+      styles.writeFloatLE(0.75, phones.length * 256 * 4)
+      state.read.mockImplementation(async (path: string) =>
+        path.endsWith('.bin') ? styles : language === 'zh' ? Buffer.from(dict) : gzipSync(dict)
+      )
+      const infer = vi.fn(async () => ({ waveform: { data: Float32Array.of(0.5) } }))
+      const tok = vi.fn((s: string) => ({
+        input_ids: { data: BigInt64Array.from([0n, ...Array(s.length).fill(1n), 0n]) }
+      }))
+      state.weights.mockResolvedValueOnce(infer)
+      state.tokenizer.mockResolvedValueOnce(tok)
+      const narrator = await createKokoroNarrator('models', 'runtime', 1, false, 1, voice)
+      expect(state.prepare).toHaveBeenCalledWith('models', 'runtime', language)
+      expect(narrator.identity).toContain(voice)
+      expect(await narrator.synthesize(text)).toMatchObject({
+        sampleRate: 24000,
+        samples: Float32Array.of(0.5)
+      })
+      expect(tok).toHaveBeenCalledWith(phones, { truncation: false })
+      expect(infer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          style: expect.objectContaining({
+            data: expect.objectContaining({ 0: 0.75 }),
+            dims: [1, 256]
+          })
+        })
+      )
+      expect(state.generate).not.toHaveBeenCalled()
+      if (language === 'zh') {
+        await expect(narrator.synthesize('不认识')).rejects.toThrow('Unsupported')
+        const long = await narrator.synthesize(text.repeat(130))
+        expect(long.samples.length).toBeGreaterThan(1)
+        expect(
+          tok.mock.calls
+            .slice(1)
+            .map(([s]) => s)
+            .join(' ')
+        ).toBe(Array(130).fill(phones).join(' '))
+        expect(tok.mock.calls.every(([s]) => s.length <= 510)).toBe(true)
+      }
+    }
+  )
+  it('preserves comparison directions, fractional zeros, signs and percentages', () => {
+    expect(normalizeKokoroText('p<0.05, p>0.10, −2.5 °C, 12.5%', 'zh').replace(/\s/g, '')).toBe(
+      'p小于零点零五,p大于零点一零,负二点五摄氏度,百分之十二点五'
     )
-    expect(narrator.identity).toBe('kokoro-js-1.2.1/zm_yunyang/q8/speed-1')
-    await narrator.synthesize('你好')
-    expect(state.generate).toHaveBeenCalledWith(
-      '你好',
-      { voice: 'zm_yunyang', speed: 1 },
-      'shared-tokenizer'
+    expect(normalizeKokoroText('12,5 %', 'es').trim()).toBe('doce coma cinco por ciento')
+    expect(normalizeKokoroText('24', 'fr').trim()).toBe('vingt quatre')
+  })
+  it('distinguishes ranges, scientific notation, sentence commas and negative values', () => {
+    expect(normalizeKokoroText('20–25 cm，−3.2 × 10^-4', 'zh').replace(/\s/g, '')).toBe(
+      '二十到二十五cm,负三点二乘以十的负四次方'
     )
+    expect(normalizeKokoroText('1，234', 'zh').replace(/\s/g, '')).toBe('一,二百三十四')
+    expect(normalizeKokoroText('300', 'ja').trim()).toBe('サンビャク')
+  })
+  it('rejects a foreign script before the English library spells out character names', async () => {
+    const narrator = await createKokoroNarrator('models', 'runtime')
+    await expect(narrator.synthesize('你好')).rejects.toThrow('Unsupported')
+    expect(state.generate).not.toHaveBeenCalled()
   })
 
   it('drains native initialization before reporting a tokenizer failure', async () => {

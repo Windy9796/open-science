@@ -4,6 +4,8 @@ import { mkdir, readFile, lstat, writeFile, symlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import assets from './runtime-assets.json' with { type: 'json' }
 
+import type { LocalSpeechLanguage } from './contracts.js'
+
 export type NarrationRuntimeAsset = {
   package: string
   version: string
@@ -12,6 +14,7 @@ export type NarrationRuntimeAsset = {
   url: string
   size: number
   sha256: string
+  language?: string
   target?: string
 }
 
@@ -26,10 +29,12 @@ export const narrationRuntimeAssets = (
 /** Recreate only the pinned Node entry points in the job-owned directory; never run npm scripts. */
 export async function prepareNarrationRuntime(
   modelDirectory: string,
-  directory: string
+  directory: string,
+  language: LocalSpeechLanguage = 'en'
 ): Promise<NodeJS.Require> {
   await mkdir(directory, { recursive: false })
   for (const asset of narrationRuntimeAssets()) {
+    if (asset.language && asset.language !== language) continue
     const source = join(modelDirectory, asset.file)
     const info = await lstat(source).catch(() => undefined)
     if (!info?.isFile() || info.isSymbolicLink() || info.size !== asset.size)

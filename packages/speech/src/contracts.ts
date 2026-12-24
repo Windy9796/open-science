@@ -4,6 +4,22 @@ export const speechLanguages = ['en', 'zh', 'ja', 'fr', 'es', 'de', 'ko', 'ru'] 
 export const speechLanguageSchema = z.enum(speechLanguages)
 export type SpeechLanguage = z.infer<typeof speechLanguageSchema>
 
+export const localSpeechLanguages = ['en', 'zh', 'ja', 'es', 'fr'] as const
+export const localSpeechLanguageSchema = z.enum(localSpeechLanguages)
+export type LocalSpeechLanguage = z.infer<typeof localSpeechLanguageSchema>
+
+export const localKokoroVoices = {
+  en: 'af_heart',
+  zh: 'zm_yunyang',
+  ja: 'jf_alpha',
+  es: 'ef_dora',
+  fr: 'ff_siwis'
+} as const satisfies Record<LocalSpeechLanguage, string>
+export type KokoroVoice = (typeof localKokoroVoices)[LocalSpeechLanguage]
+
+export const localKokoroVoice = (language: LocalSpeechLanguage): KokoroVoice =>
+  localKokoroVoices[language]
+
 export const miniMaxSpeech = {
   id: 'minimax',
   label: 'MiniMax',

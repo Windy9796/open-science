@@ -1,3 +1,4 @@
+import { compatibleEnglishNarration } from '../../shared/local-models'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises'
@@ -414,7 +415,11 @@ export function createResearchVideoPresentationOwner(options: {
             ? undefined
             : await options.models.getSnapshot()
         signal.throwIfAborted()
-        if (snapshot?.availability === 'ready' && !snapshot.updateAvailable) {
+        if (
+          snapshot?.availability === 'ready' &&
+          (!snapshot.updateAvailable ||
+            compatibleEnglishNarration(snapshot.installedRevision, snapshot.recommendedRevision))
+        ) {
           const lease = await options.models.acquireUse()
           lease.release()
         }

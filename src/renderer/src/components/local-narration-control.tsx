@@ -251,7 +251,7 @@ export function LocalNarrationControl({
       {capability === 'research-narration' && (
         <p className="border-t border-border pt-4 text-sm text-muted-foreground">
           {t(
-            'Used for local Kokoro narration in five languages. Installing it does not change the selected voice.'
+            'Local research film narration is in English. Installing it does not change the selected voice.'
           )}
         </p>
       )}

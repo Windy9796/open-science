@@ -1,5 +1,12 @@
+import { createKokoroFrontend } from './kokoro-frontend.js'
 import { prepareNarrationRuntime } from './runtime.js'
-import type { SpeechSynthesizer } from './contracts.js'
+import {
+  localKokoroVoice,
+  localSpeechLanguages,
+  type LocalSpeechLanguage,
+  type KokoroVoice,
+  type SpeechSynthesizer
+} from './contracts.js'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createKokoroDurationModel, KOKORO_DURATION_OUTPUT } from './kokoro-duration.js'
@@ -10,8 +17,10 @@ export {
   type NarrationRuntimeAsset
 } from './runtime.js'
 
-export const kokoroIdentity = (speed = 1, voice = 'af_heart'): string =>
-  `kokoro-js-1.2.1/${voice}/q8/speed-${speed}`
+export const kokoroIdentity = (speed = 1, voice: KokoroVoice = 'af_heart'): string =>
+  voice === 'af_heart'
+    ? `kokoro-js-1.2.1/af_heart/q8/speed-${speed}`
+    : `kokoro-v1-local-g2p-1/${voice}/q8/speed-${speed}`
 
 type RuntimeTensor = {
   type: string
@@ -26,9 +35,11 @@ export async function createKokoroNarrator(
   threads?: number,
   alignWords = false,
   speed = 1,
-  voice = 'af_heart'
+  voice: KokoroVoice = 'af_heart'
 ): Promise<SpeechSynthesizer> {
-  const requireRuntime = await prepareNarrationRuntime(modelDirectory, runtimeDirectory)
+  const language = localSpeechLanguages.find((code) => localKokoroVoice(code) === voice)
+  if (!language || (language !== 'en' && alignWords)) throw new Error('Unsupported local voice.')
+  const requireRuntime = await prepareNarrationRuntime(modelDirectory, runtimeDirectory, language)
   const { KokoroTTS } = requireRuntime('kokoro-js') as {
     KokoroTTS: new (
       weights: unknown,
@@ -74,6 +85,15 @@ export async function createKokoroNarrator(
   const [weights, tokenizer] = loaded.map((result) =>
     result.status === 'fulfilled' ? result.value : undefined
   )
+  if (language !== 'en')
+    return multilingualNarrator(
+      language,
+      runtimeDirectory,
+      speed,
+      requireRuntime,
+      weights as Inference,
+      tokenizer as Tokenize
+    )
   const model = new KokoroTTS(weights, tokenizer)
   let separator: number | undefined
   if (alignWords) {
@@ -151,6 +171,8 @@ export async function createKokoroNarrator(
       return audio.audio.length / audio.sampling_rate
     },
     async synthesize(text) {
+      if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))
+        throw new Error('Unsupported text for this local voice.')
       const audio = await model.generate(text, { voice, speed })
       if (alignWords) {
         const measure = await (durationModel ??= loadDurationModel())
@@ -170,4 +192,98 @@ export async function createKokoroNarrator(
       return { samples: audio.audio, sampleRate: audio.sampling_rate }
     }
   }
+}
+
+type Inference = (
+  inputs: Record<string, RuntimeTensor>
+) => Promise<{ waveform: { data: Float32Array } }>
+type Tokenize = (
+  phones: string,
+  options: { truncation: false }
+) => { input_ids: RuntimeTensor & { data: BigInt64Array } }
+
+// The pinned JS generate() only knows English voices. Feed the same validated ONNX model
+// directly with target-language phonemes and the corresponding length-dependent style.
+async function multilingualNarrator(
+  language: Exclude<LocalSpeechLanguage, 'en'>,
+  directory: string,
+  speed: number,
+  load: NodeJS.Require,
+  model: Inference,
+  tokenize: Tokenize
+): Promise<SpeechSynthesizer> {
+  const voice = localKokoroVoice(language)
+  const pronounce = await createKokoroFrontend(directory, language, async (word) => {
+    const { phonemize } = load('phonemizer') as {
+      phonemize: (word: string, language: string) => Promise<string[]>
+    }
+    return phonemize(word, 'en-us')
+  })
+  const bytes = await readFile(
+    join(directory, 'node_modules', 'kokoro-js', 'voices', voice + '.bin')
+  )
+  const styles = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+  if (styles.length !== 510 * 256 || !styles.every(Number.isFinite))
+    throw new Error('Invalid local voice data.')
+  const { Tensor } = load('@huggingface/transformers') as {
+    Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => RuntimeTensor
+  }
+  const speedTensor = new Tensor('float32', Float32Array.of(speed), [1])
+  return {
+    identity: kokoroIdentity(speed, voice),
+    async synthesize(text) {
+      const audio: Float32Array[] = []
+      let total = 0
+      for (const part of splitPhones(await pronounce(text))) {
+        const { input_ids } = tokenize(part, { truncation: false })
+        const length = input_ids.data.length - 2
+        // The pinned tokenizer splits by character and silently strips unknown symbols.
+        if (
+          input_ids.data[0] !== 0n ||
+          input_ids.data.at(-1) !== 0n ||
+          length !== [...part].length ||
+          length < 1 ||
+          length > 510 ||
+          input_ids.data.subarray(1, -1).some((id) => id === 0n)
+        )
+          throw new Error('Unsupported local speech phonemes.')
+        const index = Math.min(length, 509) * 256
+        const style = new Tensor('float32', styles.subarray(index, index + 256), [1, 256])
+        const samples = (await model({ input_ids, style, speed: speedTensor })).waveform.data
+        total += samples.length
+        if (
+          total * 2 + 44 > 8 * 1024 * 1024 ||
+          !samples.length ||
+          !samples.every(Number.isFinite) ||
+          !samples.some((v) => Math.abs(v) > 0.00001)
+        )
+          throw new Error('Invalid local speech output.')
+        audio.push(samples)
+      }
+      if (audio.length === 1) return { sampleRate: 24000, samples: audio[0] }
+      const samples = new Float32Array(total)
+      let offset = 0
+      for (const part of audio) {
+        samples.set(part, offset)
+        offset += part.length
+      }
+      return { samples, sampleRate: 24000 }
+    }
+  }
+}
+
+function splitPhones(phones: string): string[] {
+  const parts: string[] = []
+  let part = ''
+  for (const word of phones.split(/ +/u)) {
+    if (word.length > 510) throw new Error('Local speech word too long.')
+    if (part && part.length + 1 + word.length > 510) {
+      parts.push(part)
+      part = ''
+    }
+    part = part ? part + ' ' + word : word
+  }
+  if (part) parts.push(part)
+  if (!parts.length || parts.length > 32) throw new Error('Invalid local speech length.')
+  return parts
 }

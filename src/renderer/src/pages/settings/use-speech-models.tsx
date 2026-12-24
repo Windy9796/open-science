@@ -82,7 +82,7 @@ export function useSpeechModels(refresh = true): {
       ? t('Unavailable')
       : t('Loading…')
     : !binding
-      ? `${t('Local Kokoro')} · ${filmLanguageName(snapshot.localLanguage ?? 'en', t)}`
+      ? `${t('Local Kokoro')} · ${filmLanguageName('en', t)}`
       : externalAvailable
         ? choiceLabel(selected, choice)
         : t('Unavailable')

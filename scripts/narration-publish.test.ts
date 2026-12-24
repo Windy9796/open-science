@@ -181,3 +181,20 @@ it('checks dictation CDN range support and the full verified object', async () =
     'did not serve the requested range'
   )
 })
+
+it('publishes all five voices and the offline dictionaries using pinned Hugging Face fallbacks', async () => {
+  const { assets } = await readNarrationCatalog()
+  const voices = assets.filter((a) => a.file.startsWith('runtime-kokoro-js-voices-'))
+  expect(voices).toHaveLength(5)
+  expect(voices.reduce((sum, a) => sum + a.size, 0)).toBe(5 * 522240)
+  const dictionaries = assets.filter((a) => a.file.includes('-lexicon.'))
+  expect(dictionaries).toHaveLength(3)
+  for (const asset of [...voices, ...dictionaries]) {
+    expect(asset.upstream).toMatch(
+      /^https:\/\/huggingface\.co\/[\w.-]+\/[\w.-]+\/resolve\/[a-f0-9]{40}\//
+    )
+    expect(
+      localModelDownloadSources({ ...asset, url: asset.upstream }, 'research-narration')
+    ).toEqual([researchNarrationCdnUrl(asset), asset.upstream])
+  }
+})
