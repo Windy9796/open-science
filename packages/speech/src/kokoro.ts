@@ -10,7 +10,8 @@ export {
   type NarrationRuntimeAsset
 } from './runtime.js'
 
-export const kokoroIdentity = (speed = 1): string => `kokoro-js-1.2.1/af_heart/q8/speed-${speed}`
+export const kokoroIdentity = (speed = 1, voice = 'af_heart'): string =>
+  `kokoro-js-1.2.1/${voice}/q8/speed-${speed}`
 
 type RuntimeTensor = {
   type: string
@@ -24,7 +25,8 @@ export async function createKokoroNarrator(
   runtimeDirectory: string,
   threads?: number,
   alignWords = false,
-  speed = 1
+  speed = 1,
+  voice = 'af_heart'
 ): Promise<SpeechSynthesizer> {
   const requireRuntime = await prepareNarrationRuntime(modelDirectory, runtimeDirectory)
   const { KokoroTTS } = requireRuntime('kokoro-js') as {
@@ -136,20 +138,20 @@ export async function createKokoroNarrator(
       return { waveform: { data: new Float32Array(1) } }
     }, tokenizer)
     return async (text) => {
-      await predictor.generate(text, { voice: 'af_heart', speed })
+      await predictor.generate(text, { voice, speed })
       return duration
     }
   }
   return {
-    identity: kokoroIdentity(speed),
+    identity: kokoroIdentity(speed, voice),
     async measureDuration(text) {
       const measure = await (durationModel ??= loadDurationModel())
       if (measure) return measure(text)
-      const audio = await model.generate(text, { voice: 'af_heart', speed })
+      const audio = await model.generate(text, { voice, speed })
       return audio.audio.length / audio.sampling_rate
     },
     async synthesize(text) {
-      const audio = await model.generate(text, { voice: 'af_heart', speed })
+      const audio = await model.generate(text, { voice, speed })
       if (alignWords) {
         const measure = await (durationModel ??= loadDurationModel())
         if (measure) {

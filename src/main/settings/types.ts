@@ -276,6 +276,7 @@ export type StoredSettings = {
   classification?: StoredClassificationSettings
   speechServices?: StoredSpeechService[]
   speechRevision?: string
+  speechLocalLanguage?: import('../../shared/speech-model-settings').LocalSpeechLanguage
   speechDefaultBinding?: import('../../shared/speech-model-settings').SpeechBinding
   speechAssistantBinding?: import('../../shared/speech-model-settings').SpeechBinding
   speechFilmBinding?: import('../../shared/speech-model-settings').SpeechBinding

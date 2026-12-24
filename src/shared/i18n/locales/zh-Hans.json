@@ -8233,7 +8233,6 @@
     "Save shareable HTML": "保存可分享的 HTML",
     "Shared HTML can include the conversation on this branch, entire CSV files, embedded media, and runnable app code.": "分享的 HTML 可能包含当前分支的对话、完整的 CSV 文件、嵌入的媒体和可运行的应用代码。",
     "Exporting MP4…": "正在导出 MP4…",
-    "Only needed for local English narration. Installing it does not change the selected voice.": "仅使用本地英文配音时需要。安装不会更改当前音色。",
     "Preparing research materials…": "正在准备研究素材…",
     "Loading narration engine…": "正在加载旁白引擎…",
     "Generating narration…": "正在生成旁白…",
@@ -8869,7 +8868,6 @@
     "Image generation": "图像生成",
     "Image generation model": "生图模型",
     "Text to speech": "语音合成",
-    "Local Kokoro · English": "本地 Kokoro · 英语",
     "Speech services": "语音服务",
     "Add speech service": "添加语音服务",
     "Edit speech service": "编辑语音服务",
@@ -9826,6 +9824,9 @@
     "Weekly PubMed search query": "每周一条Pubmed检索式",
     "Review the latest bioinformatics runs against sample lists, logs, and result files. Summarize completed, running, and failed steps, include result filenames and errors, and identify today’s highest-priority issues.": "对照样本清单、日志和结果文件检查最近一批生信分析，汇总已完成、运行中和失败的步骤，附结果文件名及报错，并指出今天优先排查的问题。",
     "Find recurring, stable, effective work in this week’s project conversations and tasks. Reuse an existing capability when possible, otherwise create and save a new personal capability, then report its name, use cases, and a reusable command.": "从本周项目对话和任务中找出反复执行、步骤稳定且效果良好的工作。优先复用现有能力，否则创建并保存新的个人能力，并报告名称、适用场景和可复用指令。",
-    "Every {{weekday}} at {{time}}": "每周{{weekday}} {{time}}"
+    "Every {{weekday}} at {{time}}": "每周{{weekday}} {{time}}",
+    "Local Kokoro": "本地 Kokoro",
+    "Local Kokoro language": "本地 Kokoro 语言",
+    "Used for local Kokoro narration in five languages. Installing it does not change the selected voice.": "用于五种语言的本地 Kokoro 朗读。安装不会改变当前选择的音色。"
   }
 }

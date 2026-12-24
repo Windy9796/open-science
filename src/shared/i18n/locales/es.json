@@ -8581,7 +8581,6 @@
     "Save shareable HTML": "Guardar HTML para compartir",
     "Shared HTML can include the conversation on this branch, entire CSV files, embedded media, and runnable app code.": "El archivo HTML compartido puede incluir la conversación de esta rama, archivos CSV completos, medios incrustados y código ejecutable de la aplicación.",
     "Exporting MP4…": "Exportando MP4…",
-    "Only needed for local English narration. Installing it does not change the selected voice.": "Solo se necesita para la narración local en inglés. La instalación no cambia la voz seleccionada.",
     "Preparing research materials…": "Preparando los materiales de investigación…",
     "Loading narration engine…": "Cargando el motor de narración…",
     "Generating narration…": "Generando la narración…",
@@ -9233,7 +9232,6 @@
     "Image generation": "Generación de imágenes",
     "Image generation model": "Modelo de generación de imágenes",
     "Text to speech": "Síntesis de voz",
-    "Local Kokoro · English": "Kokoro local · Inglés",
     "Speech services": "Servicios de voz",
     "Add speech service": "Añadir servicio de voz",
     "Edit speech service": "Editar servicio de voz",
@@ -10228,6 +10226,9 @@
     "Weekly PubMed search query": "Consulta semanal de PubMed",
     "Review the latest bioinformatics runs against sample lists, logs, and result files. Summarize completed, running, and failed steps, include result filenames and errors, and identify today’s highest-priority issues.": "Revisa las ejecuciones bioinformáticas más recientes frente a las listas de muestras, los registros y los archivos de resultados. Resume los pasos completados, en ejecución y fallidos, incluye nombres de archivos y errores, e identifica los problemas prioritarios de hoy.",
     "Find recurring, stable, effective work in this week’s project conversations and tasks. Reuse an existing capability when possible, otherwise create and save a new personal capability, then report its name, use cases, and a reusable command.": "Encuentra el trabajo recurrente, estable y eficaz de las conversaciones y tareas del proyecto de esta semana. Reutiliza una capacidad existente cuando sea posible. De lo contrario, crea y guarda una nueva capacidad personal e informa de su nombre, casos de uso y un comando reutilizable.",
-    "Every {{weekday}} at {{time}}": "Cada {{weekday}} a las {{time}}"
+    "Every {{weekday}} at {{time}}": "Cada {{weekday}} a las {{time}}",
+    "Local Kokoro": "Kokoro local",
+    "Local Kokoro language": "Idioma de Kokoro local",
+    "Used for local Kokoro narration in five languages. Installing it does not change the selected voice.": "Necesario para la narración local de Kokoro en cinco idiomas. La instalación no cambia la voz seleccionada."
   }
 }

@@ -70,6 +70,24 @@ it.each(['', 'pt-BR'])(
     })
   }
 )
+it('stores the local Kokoro language for AI answers without changing research-film defaults', async () => {
+  const owner = new SpeechModelOwner(repo)
+  const before = await owner.snapshot()
+  expect(before.localLanguage).toBe('en')
+  const after = await owner.mutate({
+    kind: 'set-local-language',
+    language: 'zh',
+    revision: before.revision
+  })
+  expect(after.localLanguage).toBe('zh')
+  expect(await owner.resolve('assistant')).toMatchObject({
+    kind: 'local',
+    language: 'zh',
+    voice: 'zm_yunyang'
+  })
+  expect(await owner.resolve('film')).toEqual({ kind: 'local' })
+})
+
 it('reads old choices as English and distinguishes languages on the same voice', async () => {
   const legacy = {
     ...service,
@@ -116,7 +134,7 @@ it('preserves legacy film-only consent across unrelated settings writes, migrati
   const owner = new SpeechModelOwner(new SettingsRepository(dir))
   expect(await owner.snapshot()).toMatchObject({ defaultBinding: null, filmBinding: binding })
   expect(await owner.selection('assistant')).toEqual({ kind: 'local' })
-  expect(await owner.resolve('assistant')).toEqual({ kind: 'local' })
+  expect(await owner.resolve('assistant')).toMatchObject({ kind: 'local' })
   expect(await owner.resolve('film')).toMatchObject({ kind: 'external' })
   const updated = await owner.mutate({ ...save, revision: saved.revision, key: 'keep' })
   const stored = JSON.parse(await readFile(path, 'utf8'))
@@ -180,7 +198,7 @@ it('never posts answers with film-only consent, even without Kokoro, until the u
   await models.mutate({ kind: 'remove', id: service.id, revision: disabled.revision })
   const reopened = new SpeechModelOwner(new SettingsRepository(dir))
   expect(await reopened.resolve('film')).toEqual({ kind: 'local' })
-  expect(await reopened.resolve('assistant')).toEqual({ kind: 'local' })
+  expect(await reopened.resolve('assistant')).toMatchObject({ kind: 'local' })
   await owner.close()
 })
 
@@ -199,7 +217,7 @@ it('does not restore a mirrored legacy alias when clearing an explicit shared vo
   expect((await owner.snapshot()).filmBinding).toBeUndefined()
   expect(await owner.resolve('assistant')).toMatchObject({ kind: 'external' })
   await owner.mutate({ kind: 'bind', target: 'default', revision: saved.revision })
-  expect(await owner.resolve('assistant')).toEqual({ kind: 'local' })
+  expect(await owner.resolve('assistant')).toMatchObject({ kind: 'local' })
   expect(await owner.resolve('film')).toEqual({ kind: 'local' })
 })
 
@@ -246,7 +264,7 @@ it('does not promote a film-only override into the default or AI answer binding'
   })
 
   expect(await owner.resolve('film')).toMatchObject({ kind: 'external' })
-  expect(await owner.resolve('assistant')).toEqual({ kind: 'local' })
+  expect(await owner.resolve('assistant')).toMatchObject({ kind: 'local' })
   expect((await owner.snapshot()).defaultBinding).toBeNull()
 })
 it('only interprets the legacy alias as a film override on old snapshots', () => {

@@ -45,7 +45,9 @@ import {
   type SpeechBindingTarget,
   type SpeechVendorId,
   type SpeechServiceRecord as SpeechService,
-  type SpeechSnapshot
+  type SpeechSnapshot,
+  localSpeechLanguages,
+  localSpeechLanguageSchema
 } from '../../../../shared/speech-model-settings'
 import { SettingsFormFooter, SettingsListAddAction, SettingsIconAction } from './SettingsLayout'
 import { useSpeechPreview } from './SpeechServiceTest'
@@ -97,7 +99,13 @@ export function SpeechSelector({
   }> => [
     ...(includeSameAsDefault
       ? [{ id: 'default', label: t('Same as default voice'), binding: undefined }]
-      : [{ id: 'local', label: t('Local Kokoro · English'), binding: undefined }]),
+      : [
+          {
+            id: 'local',
+            label: `${t('Local Kokoro')} · ${filmLanguageName(snapshot?.localLanguage ?? 'en', t)}`,
+            binding: undefined
+          }
+        ]),
     ...options
   ]
   const saveBinding = (target: SpeechBindingTarget, value: string): void => {
@@ -109,6 +117,16 @@ export function SpeechSelector({
       target,
       revision: snapshot.revision,
       binding: option?.binding
+    })
+  }
+  const saveLocalLanguage = (language: string): void => {
+    if (!snapshot) return
+    const parsed = localSpeechLanguageSchema.safeParse(language)
+    if (!parsed.success) return
+    void run({
+      kind: 'set-local-language',
+      language: parsed.data,
+      revision: snapshot.revision
     })
   }
   const value = optionKey(defaultBinding)
@@ -159,6 +177,27 @@ export function SpeechSelector({
           {t('Speech services')}
         </Button>
       </div>
+      {local && snapshot && (
+        <div className="grid gap-1.5">
+          <Label className={fieldLabelClassName}>{t('Local Kokoro language')}</Label>
+          <Select
+            disabled={busy}
+            value={snapshot.localLanguage ?? 'en'}
+            onValueChange={saveLocalLanguage}
+          >
+            <SelectTrigger aria-label={t('Local Kokoro language')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {localSpeechLanguages.map((language) => (
+                <SelectItem key={language} value={language}>
+                  {filmLanguageName(language, t)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       {local ? (
         <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
           {status.needsInstall && <span>{t('Install before first use.')}</span>}

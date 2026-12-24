@@ -8233,7 +8233,6 @@
     "Save shareable HTML": "共有用 HTML を保存",
     "Shared HTML can include the conversation on this branch, entire CSV files, embedded media, and runnable app code.": "共有する HTML には、この分岐の会話、CSV ファイルの全内容、埋め込みメディア、実行可能なアプリコードが含まれる場合があります。",
     "Exporting MP4…": "MP4 をエクスポート中…",
-    "Only needed for local English narration. Installing it does not change the selected voice.": "ローカルで英語のナレーションを生成する場合にのみ必要です。インストールしても選択中の音声は変わりません。",
     "Preparing research materials…": "研究資料を準備中…",
     "Loading narration engine…": "ナレーションエンジンを読み込み中…",
     "Generating narration…": "ナレーションを生成中…",
@@ -8869,7 +8868,6 @@
     "Image generation": "画像生成",
     "Image generation model": "画像生成モデル",
     "Text to speech": "音声合成",
-    "Local Kokoro · English": "ローカルの Kokoro · 英語",
     "Speech services": "音声サービス",
     "Add speech service": "音声サービスを追加",
     "Edit speech service": "音声サービスを編集",
@@ -9826,6 +9824,9 @@
     "Weekly PubMed search query": "毎週のPubMed検索式",
     "Review the latest bioinformatics runs against sample lists, logs, and result files. Summarize completed, running, and failed steps, include result filenames and errors, and identify today’s highest-priority issues.": "サンプル一覧、ログ、結果ファイルと照合して最新のバイオインフォマティクス実行を確認してください。完了、実行中、失敗の手順をまとめ、結果ファイル名とエラーを含め、今日最優先の問題を特定してください。",
     "Find recurring, stable, effective work in this week’s project conversations and tasks. Reuse an existing capability when possible, otherwise create and save a new personal capability, then report its name, use cases, and a reusable command.": "今週のプロジェクトの会話とタスクから、繰り返し行われ安定して効果的な作業を見つけてください。可能なら既存の機能を再利用し、そうでなければ新しい個人用機能を作成して保存し、その名前、用途、再利用できるコマンドを報告してください。",
-    "Every {{weekday}} at {{time}}": "{{weekday}}の{{time}}"
+    "Every {{weekday}} at {{time}}": "{{weekday}}の{{time}}",
+    "Local Kokoro": "ローカル Kokoro",
+    "Local Kokoro language": "ローカル Kokoro の言語",
+    "Used for local Kokoro narration in five languages. Installing it does not change the selected voice.": "5 言語のローカル Kokoro ナレーションに必要です。インストールしても選択中の音声は変わりません。"
   }
 }

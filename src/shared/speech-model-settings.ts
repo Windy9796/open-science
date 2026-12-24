@@ -24,6 +24,21 @@ const voiceId = z
   .regex(/^[^\p{Cc}]+$/u)
   .refine((value) => !/^data:/i.test(value))
 export type { SpeechVendorId }
+
+export const localSpeechLanguages = ['en', 'zh', 'ja', 'es', 'fr'] as const
+export const localSpeechLanguageSchema = z.enum(localSpeechLanguages)
+export type LocalSpeechLanguage = z.infer<typeof localSpeechLanguageSchema>
+
+export const localKokoroVoices: Readonly<Record<LocalSpeechLanguage, string>> = {
+  en: 'af_heart',
+  zh: 'zm_yunyang',
+  ja: 'jf_alpha',
+  es: 'ef_dora',
+  fr: 'ff_siwis'
+}
+
+export const localKokoroVoice = (language: LocalSpeechLanguage): string =>
+  localKokoroVoices[language]
 export function hasDuplicateSpeechChoices(
   choices: readonly { modelId: string; voiceId: string; language: string }[]
 ): boolean {
@@ -114,6 +129,11 @@ const draft = z.strictObject({
 export const speechMutationSchema = z.discriminatedUnion('kind', [
   draft.extend({ kind: z.literal('save') }),
   z.strictObject({
+    kind: z.literal('set-local-language'),
+    language: localSpeechLanguageSchema,
+    revision: z.string().max(64)
+  }),
+  z.strictObject({
     kind: z.literal('bind'),
     binding: speechBindingSchema.optional(),
     target: speechBindingTargetSchema.optional(),
@@ -128,6 +148,7 @@ export type SpeechMutation = z.infer<typeof speechMutationSchema>
 export type SpeechTest = z.infer<typeof speechTestSchema>
 export type SpeechSnapshot = {
   revision: string
+  localLanguage?: LocalSpeechLanguage
   services: Array<SpeechServiceRecord & { maskedKey?: string; configured: boolean }>
   // Explicit null keeps a local default stable across JSON IPC serialization.
   defaultBinding?: SpeechBinding | null

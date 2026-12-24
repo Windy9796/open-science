@@ -20,6 +20,42 @@
   {
     "package": "kokoro-js",
     "version": "1.2.1",
+    "path": "voices/zm_yunyang.bin",
+    "file": "runtime-kokoro-js-voices-zm_yunyang.bin",
+    "url": "https://unpkg.com/kokoro-js@1.2.1/voices/zm_yunyang.bin",
+    "size": 522240,
+    "sha256": "261e2c89470534dbbcb8fd98b8fdc495ec94063d9bb6c8277f7be43cccba3f42"
+  },
+  {
+    "package": "kokoro-js",
+    "version": "1.2.1",
+    "path": "voices/jf_alpha.bin",
+    "file": "runtime-kokoro-js-voices-jf_alpha.bin",
+    "url": "https://unpkg.com/kokoro-js@1.2.1/voices/jf_alpha.bin",
+    "size": 522240,
+    "sha256": "56b479360aad9f367aeb8cef908f9201cf48b4555e488c5f4590c9dfcd978bb6"
+  },
+  {
+    "package": "kokoro-js",
+    "version": "1.2.1",
+    "path": "voices/ef_dora.bin",
+    "file": "runtime-kokoro-js-voices-ef_dora.bin",
+    "url": "https://unpkg.com/kokoro-js@1.2.1/voices/ef_dora.bin",
+    "size": 522240,
+    "sha256": "f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532"
+  },
+  {
+    "package": "kokoro-js",
+    "version": "1.2.1",
+    "path": "voices/ff_siwis.bin",
+    "file": "runtime-kokoro-js-voices-ff_siwis.bin",
+    "url": "https://unpkg.com/kokoro-js@1.2.1/voices/ff_siwis.bin",
+    "size": 522240,
+    "sha256": "a35f5675ad08948e326ae75fd0ea16ba5d0042e4f76b5f3d1df77d0a48c54861"
+  },
+  {
+    "package": "kokoro-js",
+    "version": "1.2.1",
     "path": "LICENSE",
     "file": "runtime-kokoro-js-license.txt",
     "url": "https://unpkg.com/kokoro-js@1.2.1/LICENSE",

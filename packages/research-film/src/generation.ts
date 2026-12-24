@@ -55,6 +55,7 @@ export type ResearchVideoSpeechInput = {
   modelDirectory: string
   runtimeDirectory: string
   threads: number
+  voice?: string
 }
 export type ResearchVideoSpeechResult = {
   kind: 'speech-result'

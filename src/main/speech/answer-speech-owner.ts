@@ -32,6 +32,7 @@ import {
 } from '../../shared/speech-answer'
 import { extractSpeakableAnswer, splitSpeakableAnswer } from './answer-text'
 import type { SpeechModelOwner } from '../settings/speech-model-owner'
+import { localKokoroVoice, type LocalSpeechLanguage } from '../../shared/speech-model-settings'
 
 type SpeechProviderKind = 'local' | 'external'
 
@@ -105,7 +106,8 @@ const MAX_ANSWER_SPEECH_CACHE_ENTRIES = 3
 const MAX_ANSWER_SPEECH_CACHE_BYTES = 16 * 1024 * 1024
 const ANSWER_SPEECH_CACHE_TTL_MS = 10 * 60_000
 const ANSWER_SPEECH_PIPELINE_VERSION = 'answer-speech-v1'
-const LOCAL_SPEECH_IDENTITY = 'kokoro-js-1.2.1/af_heart/q8/speed-1'
+const localSpeechIdentity = (language: LocalSpeechLanguage): string =>
+  `kokoro-js-1.2.1/${localKokoroVoice(language)}/q8/speed-1`
 // Even an 8 MiB, 8 kHz PCM16 segment plays in less than nine minutes.
 const PULL_IDLE_MS = 10 * 60_000
 
@@ -125,7 +127,8 @@ const reportAnswerSpeechMetric: AnswerSpeechMetricReporter = (metric) => {
 
 const createLocalSynthesizer = async (
   models: Pick<LocalModelOwner, 'acquireUse'>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  voice = 'af_heart'
 ): Promise<{ synthesizer: SpeechSynthesizer; close: () => Promise<void> }> => {
   signal.throwIfAborted()
   const lease = await models.acquireUse()
@@ -182,7 +185,7 @@ const createLocalSynthesizer = async (
         })
       })
     const synthesizer: SpeechSynthesizer = {
-      identity: LOCAL_SPEECH_IDENTITY,
+      identity: `kokoro-js-1.2.1/${voice}/q8/speed-1`,
       synthesize
     }
     const close = (): Promise<void> =>
@@ -328,7 +331,7 @@ export class AnswerSpeechOwner {
       const speechIdentity =
         target.kind === 'external'
           ? remoteSpeechIdentity(target.speech)
-          : `${LOCAL_SPEECH_IDENTITY}/${(await this.localModels.getSnapshot()).installedRevision ?? 'unavailable'}`
+          : `${localSpeechIdentity(target.language ?? 'en')}/${(await this.localModels.getSnapshot()).installedRevision ?? 'unavailable'}`
       const key = this.cacheKey(text, speechIdentity)
       const cached = this.getCached(key)
       if (cached) {
@@ -373,7 +376,12 @@ export class AnswerSpeechOwner {
             maxResponseBytes: 16 * 1024 * 1024
           })
         } else if (target.kind === 'local') {
-          local = await createLocalSynthesizer(this.localModels, signal)
+          const localLanguage = target.language ?? 'en'
+          local = await createLocalSynthesizer(
+            this.localModels,
+            signal,
+            localKokoroVoice(localLanguage)
+          )
           synthesizer = local.synthesizer
         } else {
           throw new Error('The selected speech service is unavailable.')

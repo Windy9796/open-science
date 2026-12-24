@@ -8233,7 +8233,6 @@
     "Save shareable HTML": "儲存可分享的 HTML",
     "Shared HTML can include the conversation on this branch, entire CSV files, embedded media, and runnable app code.": "分享的 HTML 可能包含目前分支的對話、完整的 CSV 檔案、嵌入的媒體和可執行的應用程式碼。",
     "Exporting MP4…": "正在匯出 MP4…",
-    "Only needed for local English narration. Installing it does not change the selected voice.": "只有在本機產生英文旁白時才需要。安裝後不會變更目前選用的音色。",
     "Preparing research materials…": "正在準備研究素材…",
     "Loading narration engine…": "正在載入旁白引擎…",
     "Generating narration…": "正在產生旁白…",
@@ -8869,7 +8868,6 @@
     "Image generation": "影像生成",
     "Image generation model": "生圖模型",
     "Text to speech": "語音合成",
-    "Local Kokoro · English": "本機 Kokoro · 英語",
     "Speech services": "語音服務",
     "Add speech service": "新增語音服務",
     "Edit speech service": "編輯語音服務",
@@ -9826,6 +9824,9 @@
     "Weekly PubMed search query": "每週一條Pubmed檢索式",
     "Review the latest bioinformatics runs against sample lists, logs, and result files. Summarize completed, running, and failed steps, include result filenames and errors, and identify today’s highest-priority issues.": "根據樣本清單、日誌和結果檔案檢查最新的生物資訊分析執行結果。整理已完成、執行中和失敗的步驟，附上結果檔案名稱與錯誤，並指出今天優先處理的問題。",
     "Find recurring, stable, effective work in this week’s project conversations and tasks. Reuse an existing capability when possible, otherwise create and save a new personal capability, then report its name, use cases, and a reusable command.": "找出本週專案對話和工作中反覆出現、穩定且有效的工作。可行時重用現有能力，否則建立並儲存新的個人能力，然後回報其名稱、使用情境和可重複使用的指令。",
-    "Every {{weekday}} at {{time}}": "每週{{weekday}} {{time}}"
+    "Every {{weekday}} at {{time}}": "每週{{weekday}} {{time}}",
+    "Local Kokoro": "本機 Kokoro",
+    "Local Kokoro language": "本機 Kokoro 語言",
+    "Used for local Kokoro narration in five languages. Installing it does not change the selected voice.": "用於五種語言的本機 Kokoro 朗讀。安裝不會變更目前選擇的音色。"
   }
 }

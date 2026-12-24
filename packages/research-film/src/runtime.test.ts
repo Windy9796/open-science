@@ -25,9 +25,15 @@ it('keeps inference packages out of default dependencies and selects only one pl
     )
     expect(
       assets.filter((asset) => asset.path.startsWith('voices/')).map((asset) => asset.path)
-    ).toEqual(['voices/af_heart.bin'])
+    ).toEqual([
+      'voices/af_heart.bin',
+      'voices/zm_yunyang.bin',
+      'voices/jf_alpha.bin',
+      'voices/ef_dora.bin',
+      'voices/ff_siwis.bin'
+    ])
     expect(assets.some((asset) => asset.package === 'onnxruntime-web')).toBe(false)
-    expect(assets.reduce((total, asset) => total + asset.size, 0)).toBeLessThan(41_000_000)
+    expect(assets.reduce((total, asset) => total + asset.size, 0)).toBeLessThan(43_000_000)
     for (const asset of assets) {
       expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/)
       expect(asset.file).not.toMatch(/[\\/]/)

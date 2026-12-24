@@ -71,6 +71,24 @@ beforeEach(() => {
 })
 
 describe('Kokoro duration adapter', () => {
+  it('uses the selected built-in voice in synthesis and identity', async () => {
+    const narrator = await createKokoroNarrator(
+      'models',
+      'runtime',
+      undefined,
+      false,
+      1,
+      'zm_yunyang'
+    )
+    expect(narrator.identity).toBe('kokoro-js-1.2.1/zm_yunyang/q8/speed-1')
+    await narrator.synthesize('你好')
+    expect(state.generate).toHaveBeenCalledWith(
+      '你好',
+      { voice: 'zm_yunyang', speed: 1 },
+      'shared-tokenizer'
+    )
+  })
+
   it('drains native initialization before reporting a tokenizer failure', async () => {
     let finish!: (value: string) => void
     state.weights.mockReturnValueOnce(

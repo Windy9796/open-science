@@ -1,4 +1,8 @@
-import { speechBindingSchema, speechServiceRecordSchema } from '../../shared/speech-model-settings'
+import {
+  localSpeechLanguageSchema,
+  speechBindingSchema,
+  speechServiceRecordSchema
+} from '../../shared/speech-model-settings'
 import { TEAM_PROVIDER_TYPE } from '../../shared/team'
 import { decodeProviderModels } from '../../shared/configured-provider-model'
 import { decodeLocalProviderModels } from '../../shared/local-provider-preset'
@@ -709,8 +713,10 @@ export const sanitizeSpeechSettings = (
 ): Pick<
   StoredSettings,
   | 'speechServices'
+  | 'speechLocalLanguage'
   | 'filmSpeech'
   | 'speechRevision'
+  | 'speechLocalLanguage'
   | 'speechDefaultBinding'
   | 'speechAssistantBinding'
   | 'speechFilmBinding'
@@ -731,9 +737,11 @@ export const sanitizeSpeechSettings = (
   const assistantBinding = speechBindingSchema.safeParse(value.speechAssistantBinding).data
   const filmBinding = speechBindingSchema.safeParse(value.speechFilmBinding).data
   const revision = z.uuid().safeParse(value.speechRevision).data
+  const localLanguage = localSpeechLanguageSchema.safeParse(value.speechLocalLanguage).data
   return {
     ...(services?.length ? { speechServices: services } : {}),
     ...(revision && { speechRevision: revision }),
+    ...(localLanguage && { speechLocalLanguage: localLanguage }),
     ...(legacyFilm && { filmSpeech: legacyFilm }),
     ...(defaultBinding && { speechDefaultBinding: defaultBinding }),
     ...(assistantBinding && { speechAssistantBinding: assistantBinding }),
